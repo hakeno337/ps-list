@@ -34,9 +34,10 @@ On macOS and Linux:
   - On Linux: reads from `/proc/{pid}/exe` when available
   - On macOS: extracted from command line when possible
   - Falls back to `comm` (which may be truncated)
+- The `args` property contains the arguments passed to the process, separate from the executable (exact on Linux via `/proc/{pid}/cmdline`, parsed from the command line on macOS)
 - The `startTime` property contains the process start time as a Date object
 
-The `cmd`, `cpu`, `memory`, `uid`, `path`, and `startTime` properties are not available on Windows.
+The `cmd`, `cpu`, `memory`, `uid`, `path`, `args`, and `startTime` properties are not available on Windows.
 
 #### options
 
