@@ -53,6 +53,16 @@ export type ProcessDescriptor = {
 	readonly path?: string;
 
 	/**
+	Arguments passed to the process, separate from the executable.
+
+	- Linux: read exactly from `/proc/{pid}/cmdline` when available
+	- macOS: parsed from the command line (quoted arguments are unquoted)
+
+	Not supported on Windows.
+	*/
+	readonly args?: string[];
+
+	/**
 	The date and time when the process was started.
 
 	Not supported on Windows. May be `undefined` if the date cannot be parsed.
