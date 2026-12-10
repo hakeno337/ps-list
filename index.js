@@ -96,6 +96,51 @@ const resolveExecutablePath = (operatingSystemPlatform, processId, commandLine) 
 	return extractExecutablePath(commandLine);
 };
 
+// Split a command-line remainder into arguments, respecting single/double quotes
+const splitArguments = remainder => {
+	const arguments_ = [];
+	const argumentPattern = /"([^"]*)"|'([^']*)'|(\S+)/g;
+	let match;
+	while ((match = argumentPattern.exec(remainder)) !== null) {
+		arguments_.push(match[1] ?? match[2] ?? match[3]);
+	}
+
+	return arguments_;
+};
+
+// Resolve process arguments separately from the executable
+const resolveArguments = (operatingSystemPlatform, processId, commandLine, executablePath) => {
+	// On Linux, /proc/{pid}/cmdline is NUL-separated and exact
+	if (operatingSystemPlatform === 'linux' && processId) {
+		try {
+			const parts = fs.readFileSync(`/proc/${processId}/cmdline`, 'utf8').split('\0').filter(Boolean);
+			if (parts.length > 0) {
+				return parts.slice(1);
+			}
+		} catch {
+			// Continue to command-line parsing
+		}
+	}
+
+	if (!commandLine) {
+		return [];
+	}
+
+	// Strip the executable: quoted path, resolved path prefix, or first token
+	let remainder;
+	if (commandLine.startsWith('"')) {
+		const quotedPathMatch = commandLine.match(/^"[^"]+"\s*/);
+		remainder = quotedPathMatch ? commandLine.slice(quotedPathMatch[0].length) : commandLine;
+	} else if (executablePath && commandLine.startsWith(executablePath)) {
+		remainder = commandLine.slice(executablePath.length).trimStart();
+	} else {
+		const spaceIndex = commandLine.indexOf(' ');
+		remainder = spaceIndex === -1 ? '' : commandLine.slice(spaceIndex + 1);
+	}
+
+	return splitArguments(remainder);
+};
+
 // Parse and validate numeric field with fallback
 const parseNumericField = (fieldValue, parserFunction = Number.parseInt, defaultValue = 0) => {
 	if (!fieldValue) {
@@ -139,6 +184,7 @@ const parseProcessFields = ({processId, parentProcessId, userId, cpuUsage, memor
 		memory: parsedMemoryUsagePercentage,
 		name: derivedProcessName,
 		path: resolvedExecutablePath,
+		args: resolveArguments(process.platform, parsedProcessId, command, resolvedExecutablePath),
 		startTime: makeStartTime(startTimeString),
 		cmd: command || '',
 	};
